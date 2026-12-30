@@ -35,12 +35,21 @@ Compiled in since the unit's executable-memory gate came back green (SensusProbe
 Both link statically, as the upstream libretro builds of PCSX ReARMed do; the full sources of everything
 they touch are this repository, so the relinking condition is met by construction.
 
-One modification to the vendored dynarec:
+Two modifications to the vendored dynarec:
 
 - `libpcsxcore/lightrec/plugin.c`: the code arena comes from `VirtualAlloc` with
   `PAGE_EXECUTE_READWRITE` (measured on the unit) instead of the host's mmap paths, reached through the
   house import thunks `ihu_x_VirtualAlloc`/`ihu_x_VirtualFree` — declared locally, since this file sees
   no windows.h, and the import lib's plain stubs would bake in a relocation our loader cannot apply.
+  It also carries temporary field probes (a slice trace and a log flush for the first JIT blocks,
+  2026-12-30) that will come out once the JIT is car-verified.
+- `deps/lightning/lib/jit_arm.c`: the CPU probe falls back to ARMv7 only under `__ARM_PCS_VFP`,
+  which the soft-float MSVC ABI never defines, and Windows CE has no `/proc/cpuinfo` — so the probe
+  reported ARMv4 and the emitter steered every version gate to its untested fallback (this was the
+  boot-crash of the 2026-12-30 field runs: the IR interpreter booted a game fine while emitted
+  code derailed). The patch tells the probe its machine: version 7, which both the Cortex-A15 unit
+  and the Cortex-A9 fleet gate are. No instruction beyond v7-minus-division-extension is emitted
+  (`extend` stays 0, VFP is not claimed — the generated code stays soft-float and A9-safe).
 
 ## compiler-rt builtins — Apache-2.0 with LLVM-exception
 

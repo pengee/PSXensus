@@ -229,6 +229,15 @@ jit_get_cpu(void)
 #if defined(__thumb2__)
     jit_cpu.thumb = 1;
 #endif
+    /* PSXensus: the CPU probe above reads /proc/cpuinfo, which Windows CE does not have,
+     * and its only other path to a sane version sits under __ARM_PCS_VFP - never defined
+     * with the soft-float MSVC ABI. So version stayed 0: the emitter believed it was
+     * writing for ARMv4 and steered every jit_armv5_p/v6_p/v7_p gate to its least-tested
+     * fallback - the deterministic PC-derail of the 2026-12-30 field runs (the unit is a
+     * Cortex-A15, the fleet gate a Cortex-A9: both ARMv7; VFP presence is NOT claimed here,
+     * the soft-ABI frame logic and the swf tables stay as the MSVC ABI needs them). */
+    if (!jit_cpu.version)
+	jit_cpu.version = 7;
     /* armv6t2 todo (software float and thumb2) */
     if (!jit_cpu.vfp && jit_cpu.thumb)
 	jit_cpu.thumb = 0;

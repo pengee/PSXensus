@@ -456,11 +456,9 @@ static int lightrec_plugin_init(void)
 	lightrec_map[PSX_MAP_CODE_BUFFER].address = code_buffer;
 
 	use_lightrec_interpreter = !!getenv("LIGHTREC_INTERPRETER");
-	/* PSXensus field diagnostic AD (2026-12-30): the unit proved a clean Thumb->ARM->Thumb
-	 * round trip (jit-selftest 42) yet the first emitted block derails the PC. This runs the
-	 * SAME frontend/IR/maps through lightrec's own interpreter instead of lightning's emitter:
-	 * BIOS rails here = the emitter is the culprit; same derail = lightrec core/map. */
-	use_lightrec_interpreter = 1;
+	/* (The AD diagnostic forced this to 1 - the IR-interpreter run that booted Blood Omen
+	 * proved frontend/IR/maps sound and convicted lightning's emitter, which has now been
+	 * told it is writing for ARMv7; see the jit_arm.c probe patch. Back to the JIT.) */
 
 #ifdef LIGHTREC_DEBUG
 	char *cycles = getenv("LIGHTREC_BEGIN_CYCLES");
