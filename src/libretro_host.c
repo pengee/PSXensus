@@ -163,11 +163,35 @@ static int16_t cb_input_state(unsigned port, unsigned device, unsigned index, un
 
 /* ---- the way in: the core's own entry points, declared by libretro.h ---- */
 
+/* PSXensus diagnostic (2026-12-30, field log: emitted code derails the PC at boot): lightrec
+ * emits ARM-state code through lightning, while this app is all Thumb. The psxgate probe proved
+ * Thumb code from a RWX page; this proves the one step it did not cover: a Thumb C call
+ * (blx) into ARM code from a RWX page that returns via BX lr. -1 page handle, house thunks. */
+void *ihu_x_VirtualAlloc(void *addr, unsigned size, unsigned allocation_type, unsigned protect);
+int ihu_x_FlushInstructionCache(void *hProcess, const void *base, unsigned size);
+static void jit_selftest(void)
+{
+  unsigned int *p = ihu_x_VirtualAlloc(0, 4096, 0x00001000 /*COMMIT*/, 0x40 /*RWX*/);
+  int (*f)(void);
+  int got;
+  if (!p) { plat_log("jit-selftest: no RWX page"); return; }
+  p[0] = 0xE3A0002Au;                                       /* ARM: mov r0, #42 */
+  p[1] = 0xE12FFF1Eu;                                       /* ARM: bx lr       */
+  ihu_x_FlushInstructionCache((void *)-1, p, 4096);
+  f = (int (*)(void))(void *)p;                             /* even pointer: blx enters ARM state */
+  got = f();
+  { char line[160];
+    snprintf(line, sizeof line, "jit-selftest: ARM page %p returned %d (want 42)%s",
+             (void *)p, got, got == 42 ? "" : " <-- INTERWORK PROBLEM");
+    plat_log(line); }
+}
+
 int host_boot(const char *path)
 {
   static int wired;
   struct retro_game_info gi;
   if (!wired) {
+    jit_selftest();
     retro_set_environment(cb_environment);
     retro_set_video_refresh(cb_video);
     retro_set_audio_sample(cb_audio_sample);
