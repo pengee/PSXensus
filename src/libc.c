@@ -442,11 +442,18 @@ int fflush(FILE *f)
   f->held = 0;
   return ok ? 0 : EOF;
 }
+/* the fd table (wrapping below) is declared up here so fclose can release slots that fileno borrowed:
+ * cdriso's size probe takes exactly that route - fileno for one fstat, then fclose - and a slot left
+ * dangling per disc cycle would starve the table over a long session */
+#define IHU_FD_FIRST 3
+#define IHU_FD_COUNT 16
+static FILE *fds[IHU_FD_COUNT];
 int fclose(FILE *f)
 {
   int r = fflush(f);
   if (f->writing) FlushFileBuffers(f->h);
   CloseHandle(f->h);
+  for (int i = 0; i < IHU_FD_COUNT; i++) if (fds[i] == f) fds[i] = 0;
   free(f);
   return r;
 }
@@ -593,9 +600,6 @@ int fseeko(FILE *f, off_t at, int whence) { return fseek(f, (long)at, whence); }
 off_t ftello(FILE *f) { return (off_t)ftell(f); }
 
 /* ---- a few small file numbers, for libretro-common's VFS layer: these wrap the FILEs above ---- */
-#define IHU_FD_FIRST 3
-#define IHU_FD_COUNT 16
-static FILE *fds[IHU_FD_COUNT];
 int open(const char *path, int flags, ...)
 {
   int slot = -1;
@@ -680,8 +684,10 @@ int stat(const char *path, struct stat *st)
 }
 int fstat(int fd, struct stat *st)
 {
+  DWORD hi = 0, lo;
   if (fd < IHU_FD_FIRST || fd - IHU_FD_FIRST >= IHU_FD_COUNT || !fds[fd - IHU_FD_FIRST]) return -1;
-  st->st_size = GetFileSize(fds[fd - IHU_FD_FIRST]->h, 0);
+  lo = GetFileSize(fds[fd - IHU_FD_FIRST]->h, &hi);         /* full 64-bit, like stat() above */
+  st->st_size = ((long long)hi << 32) | lo;
   st->st_mode = 0x8000u;
   st->st_blksize = 4096;
   st->st_mtime = 0;
