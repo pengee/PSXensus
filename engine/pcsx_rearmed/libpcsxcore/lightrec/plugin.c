@@ -456,6 +456,11 @@ static int lightrec_plugin_init(void)
 	lightrec_map[PSX_MAP_CODE_BUFFER].address = code_buffer;
 
 	use_lightrec_interpreter = !!getenv("LIGHTREC_INTERPRETER");
+	/* PSXensus field diagnostic AD (2026-12-30): the unit proved a clean Thumb->ARM->Thumb
+	 * round trip (jit-selftest 42) yet the first emitted block derails the PC. This runs the
+	 * SAME frontend/IR/maps through lightrec's own interpreter instead of lightning's emitter:
+	 * BIOS rails here = the emitter is the culprit; same derail = lightrec core/map. */
+	use_lightrec_interpreter = 1;
 
 #ifdef LIGHTREC_DEBUG
 	char *cycles = getenv("LIGHTREC_BEGIN_CYCLES");
@@ -622,9 +627,23 @@ static void lightrec_plugin_execute_internal(bool block_only)
 	} else {
 		u32 cycles_lightrec = cycles_pcsx * 1024;
 		if (unlikely(use_lightrec_interpreter)) {
+			/* PSXensus diagnostic AD: same slice trace around the IR interpreter */
+			static int psxensus_ir_trace;
+			extern void plat_log_flush(void);
+			if (psxensus_ir_trace < 8) {
+				fprintf(stderr, "lr IR[%d] pc %08x cycles %u\n",
+					psxensus_ir_trace, psxRegs.pc, cycles_lightrec);
+				plat_log_flush();
+			}
 			psxRegs.pc = lightrec_run_interpreter(lightrec_state,
 							      psxRegs.pc,
 							      cycles_lightrec);
+			if (psxensus_ir_trace <= 8) {
+				fprintf(stderr, "lr IR[%d] -> pc %08x\n",
+					psxensus_ir_trace, psxRegs.pc);
+				plat_log_flush();
+				psxensus_ir_trace++;
+			}
 		} else {
 			/* PSXensus field diagnostic 2026-12-30: the first few JIT slices in and out,
 			 * to see whether the emitted code leaves the PC on the BIOS rails. The flush
