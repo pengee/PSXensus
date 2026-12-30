@@ -810,6 +810,28 @@ int fscanf(FILE *f, const char *fmt, ...)
 
 /* ---- the rest ---- */
 char *getenv(const char *name) { (void)name; return 0; }
+#define _SC_PAGE_SIZE 30                                   /* must equal ihu/libc/unistd.h (see there) */
+long sysconf(int name) { return name == _SC_PAGE_SIZE ? 4096 : -1; }
+
+/* lightning's jit_flush() clears each freshly written page through this libgcc symbol; clang leaves
+ * the call for this triple, so we answer it with the one the unit's coherence behaviour was proven
+ * against in the psxgate probe (SensusProbe RG: rewritten bytes execute after this exact call). */
+int FlushInstructionCache(void *hProcess, const void *base, unsigned size);   /* coredll; the handle is ignored on CE */
+void __clear_cache(void *start, void *end)
+{
+  FlushInstructionCache((void *)-1, start, (unsigned)((char *)end - (char *)start));
+}
+
+/* lightning's fallback-pool mutex (the type lives as `typedef int pthread_mutex_t` in
+ * ihu/libc/pthread.h; this file cannot include shim headers - it defines the very types they use).
+ * Real functions, because the emitted JIT code takes this lock too. Single-threaded app - the
+ * exchange never actually spins. */
+long InterlockedExchange(long *target, long value);        /* coredll */
+int pthread_mutex_lock(int *m) { while (InterlockedExchange((long *)m, 1)) {} return 0; }
+int pthread_mutex_unlock(int *m) { *m = 0; return 0; }
+
+/* lightrec asked to install a SIGPIPE handler (see ihu/libc/signal.h): no such signal exists here */
+void (*signal(int sig, void (*func)(int)))(int) { (void)sig; (void)func; return (void (*)(int))0; }
 int system(const char *cmd) { (void)cmd; return -1; }
 int isatty(int fd) { (void)fd; return 0; }
 void exit(int code) { plat_log("the engine called exit"); (void)code; plat_failed(); }

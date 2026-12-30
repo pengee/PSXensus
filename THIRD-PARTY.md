@@ -21,9 +21,41 @@ clang will not emit ARM mode for Windows targets at all:
 No behaviour changes: every patch only steers the same pre-existing C fallbacks.
 
 Bundled inside the core: **libretro-common** (MIT, `deps/libretro-common`), **miniz 3.1.2** (MIT,
-`deps/libchdr/deps/miniz-3.1.2`, for PBP containers). (`deps/lightrec`, `deps/lightning`, `deps/libchdr`
-proper, `deps/mman` and the assembly files are present in the tree but not compiled into this build —
-the dynarec waits for the executable-memory probe, and CHD comes with it.)
+`deps/libchdr/deps/miniz-3.1.2`, for PBP containers). (`deps/libchdr` proper and `deps/mman` are present
+in the tree but not compiled into this build — CHD is not wired yet.)
+
+## The dynarec — lightrec (LGPL-2.1+) and GNU lightning (LGPL-3.0+)
+
+Compiled in since the unit's executable-memory gate came back green (SensusProbe psxgate, 2026-12-30):
+
+- `engine/pcsx_rearmed/deps/lightrec` — notaz's lightrec (COPYING: LGPL-2.1-or-later), the pure-C JIT.
+- `engine/pcsx_rearmed/deps/lightning` — notaz's fork of GNU lightning (library code LGPL-3.0-or-later
+  per its source headers; COPYING/COPYING.LESSER both ship), the code emitter lightrec builds on.
+
+Both link statically, as the upstream libretro builds of PCSX ReARMed do; the full sources of everything
+they touch are this repository, so the relinking condition is met by construction.
+
+One modification to the vendored dynarec:
+
+- `libpcsxcore/lightrec/plugin.c`: the code arena comes from `VirtualAlloc` with
+  `PAGE_EXECUTE_READWRITE` (measured on the unit) instead of the host's mmap paths, reached through the
+  house import thunks `ihu_x_VirtualAlloc`/`ihu_x_VirtualFree` — declared locally, since this file sees
+  no windows.h, and the import lib's plain stubs would bake in a relocation our loader cannot apply.
+
+## compiler-rt builtins — Apache-2.0 with LLVM-exception
+
+`engine/compiler_rt_builtins` — the soft-float and conversion primitives from LLVM's compiler-rt
+(`lib/builtins`, llvm-mirror/compiler-rt @ `69445f0`, 2019-10-22; `LICENSE.TXT` vendored beside them):
+the add/sub/mul/div/compare/convert helpers that lightning's ARM soft-float tables reference by name
+and that a no-CRT Windows CE link cannot get from anywhere else. Compiled with our own flags under
+`__ARM_EABI__`, which makes them export the `__aeabi_*` spellings those tables want as well.
+
+Two files in that folder are ours, under this app's GPL-2.0:
+
+- `aeabi_shim.c`: the `__aeabi_*` entries compiler-rt emits through `COMPILER_RT_ALIAS`, which its
+  `int_lib.h` deliberately empties on COFF — plain forwards to the very same bodies.
+- `aeabi_divmod.S`: `__aeabi_uidivmod`/`__aeabi_idivmod` (quotient in r0 AND remainder in r1 — not
+  expressible in plain C), hand-assembled restoring division in the `ihu/divide.s` house style.
 
 ## The rest of the app
 

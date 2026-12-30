@@ -403,6 +403,20 @@ struct lightrec_ops lightrec_ops = {
 	.code_inv = LIGHTREC_CODE_INV ? lightrec_code_inv : NULL,
 };
 
+/* PSXensus: the JIT arena comes from the one primitive the unit was measured with, not malloc -
+ * the SensusProbe psxgate step (RG, 2026-12-30) proved VirtualAlloc RWX + coherent rewrite; pages
+ * from the C heap were never shown executable here. Declared locally: this file sees no windows.h,
+ * and the names are the house import thunks (ihu/coredll.spec -> thunks_coredll.o): referencing the
+ * plain names would pull the import lib's stubs, which materialize the IAT slot with a MOVW/MOVT
+ * pair - a relocation type the IHU loader cannot apply (our gate's rule). */
+void *ihu_x_VirtualAlloc(void *addr, unsigned size, unsigned allocation_type, unsigned protect);
+int ihu_x_VirtualFree(void *addr, unsigned size, unsigned free_type);
+#define VirtualAlloc ihu_x_VirtualAlloc
+#define VirtualFree ihu_x_VirtualFree
+#define IHU_MEM_COMMIT 0x00001000
+#define IHU_MEM_RELEASE 0x00008000
+#define IHU_PAGE_EXECUTE_READWRITE 0x00000040
+
 static int lightrec_plugin_init(void)
 {
 #ifdef __PS3__
@@ -425,7 +439,9 @@ static int lightrec_plugin_init(void)
 #elif defined(__PS3__)
 		code_buffer = lightrec_ps3_code;
 #else
-		code_buffer = malloc(CODE_BUFFER_SIZE);
+		/* PSXensus: the gate (SensusProbe psxgate, RG 2026-12-30) proved VirtualAlloc RWX +
+		 * coherent rewrite on the unit; malloc pages were never shown executable here. */
+		code_buffer = VirtualAlloc(NULL, CODE_BUFFER_SIZE, IHU_MEM_COMMIT, IHU_PAGE_EXECUTE_READWRITE);
 		if (!code_buffer)
 			return -ENOMEM;
 #endif
@@ -733,7 +749,7 @@ static void lightrec_plugin_shutdown(void)
 #ifdef __PS3__
 		lightrec_ps3_free_code();
 #else
-		free(code_buffer);
+		VirtualFree(code_buffer, 0, IHU_MEM_RELEASE);    /* PSXensus: pairs with the VirtualAlloc in init */
 #endif
 #endif
 	}

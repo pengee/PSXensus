@@ -6,8 +6,8 @@
  * here, and CDDA wants its tracks seeked while playing. The VFS offer is declined: the ordinary stdio path of
  * libretro-common lands in our libc shim.
  *
- * Its options answer from a small table below (not the SNES blanket default): the dynarec must start DISABLED -
- * the unit has never been shown to allow executable memory, that is the SensusProbe to settle - and the memory
+ * Its options answer from a small table below (not the SNES blanket default): the dynarec ships enabled - the
+ * exec-memory questions were measured GREEN on the unit (SensusProbe psxgate, RG, 2026-12-30) - and the memory
  * card rides through the libretro memory API, which is how the battery files of NES and SNES already work.
  * The BIOS answers "auto" for nothing: with no scph*.bin in the data folder the core falls back to its HLE BIOS,
  * so nothing proprietary ships. */
@@ -22,12 +22,15 @@
 #define PSX_DUALSHOCK RETRO_DEVICE_SUBCLASS(RETRO_DEVICE_ANALOG, 1)   /* the core's RETRO_DEVICE_PSE_DUALSHOCK */
 
 /* the two options the unit cares about, and why:
- *   pcsx_rearmed_drc      "disabled" until the PSX-gate probe proves PAGE_EXECUTE_READWRITE on the unit;
- *                         the interpreter is what runs in a car today
+ *   pcsx_rearmed_drc      "enabled": the PSX-gate probe (SensusProbe RG, 2026-12-30) answered the
+ *                         unit's exec-memory questions GREEN - PAGE_EXECUTE_READWRITE allocates, fresh
+ *                         code runs there, and rewrites are coherent after FlushInstructionCache, the
+ *                         exact sequence lightrec performs. "disabled" stays one edit away if the car
+ *                         ever says otherwise; the interpreter builds alongside it.
  *   pcsx_rearmed_memcard1 "libretro": the card comes to us through retro_get_memory_data, and game.c keeps
  *                         it as saves/<game>.sav - one card per game, as the SNES cart batteries */
 static const struct { const char *key, *value; } options[] = {
-  { "pcsx_rearmed_drc", "disabled" },
+  { "pcsx_rearmed_drc", "enabled" },
   { "pcsx_rearmed_memcard1", "libretro" },
 };
 

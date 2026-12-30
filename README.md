@@ -12,26 +12,27 @@ and no games are included.
 
 > [!IMPORTANT]
 > **Status: building, not yet car-tested.** The app compiles and links clean for the head unit on the shipping
-> toolchain. The first on-unit run and the dynarec decision (below) are still ahead - this is not a release.
+> toolchain, now with the **lightrec dynarec built in** (`pcsx_rearmed_drc` ships enabled). The first on-unit
+> run - of the JIT especially - is still ahead; this is not a release.
 
 **For IHU 3.2.** R-Car H2, quad Cortex-A15 - far more PSX than a 1 GHz Cortex-A8 needs. The build stays
 A9-safe like its siblings, but v1 is listed for 3.2 only.
 
-## The dynarec gate (why the JIT is off at first)
+## The dynarec gate (how the JIT got here)
 
 PCSX ReARMed's speed comes from an ARM **dynarec**: it emits machine code at runtime, which needs memory that is
 both writable and executable, plus a working instruction-cache flush. Windows CE 7 is not documented to allow a
-plain app that, and this unit has never been shown to. So:
+plain app that, and this unit had never been shown to. So:
 
-- **Now:** the core runs its portable **C interpreter** (`DRC_DISABLE`, all `.S` fall back to C). That fits the
-  exact pipeline that shipped NES and SNES and needs nothing new from the unit.
 - **The gate: answered, green.** A [SensusProbe](https://github.com/pengee/SensusProbe) run on the car (2026-12-30)
   proved the unit gives an ordinary app exactly what a JIT needs: a `PAGE_EXECUTE_READWRITE` page whose freshly
   written code runs, the write→execute page flip, and coherent re-execution after `FlushInstructionCache` - the
   precise dance ReARMed's emitter performs. Write protection on executable pages is genuinely enforced, not
-  cosmetic - exactly what the coherence story needs. So the dynarec path is unblocked: the `pcsx_rearmed_drc`
-  answer in `src/libretro_host.c` flips once the JIT wiring is verified on-unit. Clock/NEON/USB-throughput numbers
-  round out on a follow-up probe run; no decision depends on them.
+  cosmetic - exactly what the coherence story needs.
+- **Now:** the **lightrec** JIT (pure C, vendored with the core) is compiled in and ships enabled; the code arena
+  comes from one `VirtualAlloc(PAGE_EXECUTE_READWRITE)`. The portable **C interpreter** builds alongside it and is
+  one option flip away (`pcsx_rearmed_drc` → `disabled` in `src/libretro_host.c`) should the car ever disagree.
+  Clock/NEON/USB-throughput numbers round out on a follow-up probe run; no decision depends on them.
 
 ## Install
 

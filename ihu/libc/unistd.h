@@ -2,6 +2,9 @@
 #include <time.h>
 #include <sys/types.h>
 #define STDOUT_FILENO 1
+#define STDERR_FILENO 2
+#define _SC_PAGE_SIZE 30                                 /* the one name lightning's jit_arm jit_flush asks sysconf for */
+long sysconf(int name);
 #define F_OK 0
 #define R_OK 4
 #define W_OK 2
