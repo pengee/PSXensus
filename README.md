@@ -62,7 +62,7 @@ Tap a game; it goes full screen after a second, picture 4:3 at the top, the pad 
 | MENU | back to the list |
 
 **BIOS:** none ships - the core's **HLE** boots most games. For the best compatibility you can drop one of your own
-`scph*.bin` files into PSXensus's data folder (`\HDD3\Qt\0x000000D6\data\`) and it will be used instead.
+`scph*.bin` files into PSXensus's data folder (`\HDD3\Qt\0x000000D7\data\`) and it will be used instead.
 
 **Phone controller (later):** the two-axis input is wired so the [PadLink](https://github.com/pengee/Sensus-PadLink)
 phone pad can drive the real analog stick; v1 uses the on-screen stick.
