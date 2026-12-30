@@ -1,0 +1,13 @@
+.vs/
+/build/
+/upload/
+__pycache__/
+/packages/
+/spappstore.json
+# repo-tool.py is SPAppstore's own tool (PolyForm there): used here, never committed.
+/repo-tool.py
+*.log
+t-native.o
+/roms/*
+# game images (cue/bin/pbp) never leave this PC — nothing in roms/ is meant for the repo.
+# (the note must be on its own line: a # behind a pattern is part of the pattern to git, not a comment)
