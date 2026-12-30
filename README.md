@@ -25,11 +25,13 @@ plain app that, and this unit has never been shown to. So:
 
 - **Now:** the core runs its portable **C interpreter** (`DRC_DISABLE`, all `.S` fall back to C). That fits the
   exact pipeline that shipped NES and SNES and needs nothing new from the unit.
-- **The gate:** the next [SensusProbe](https://github.com/pengee/SensusProbe) build carries a **psxgate** step that
-  asks the unit, on the road: *can we allocate `PAGE_EXECUTE_READWRITE`, run fresh code there, rewrite it after a
-  flush, and is NEON reachable?* - plus the clock and USB-read numbers PSX needs. The `pcsx_rearmed_drc` answer in
-  `src/libretro_host.c` flips on once the probe says the unit allows executable memory. Until then the shipped
-  option is `disabled`.
+- **The gate: answered, green.** A [SensusProbe](https://github.com/pengee/SensusProbe) run on the car (2026-12-30)
+  proved the unit gives an ordinary app exactly what a JIT needs: a `PAGE_EXECUTE_READWRITE` page whose freshly
+  written code runs, the write→execute page flip, and coherent re-execution after `FlushInstructionCache` - the
+  precise dance ReARMed's emitter performs. Write protection on executable pages is genuinely enforced, not
+  cosmetic - exactly what the coherence story needs. So the dynarec path is unblocked: the `pcsx_rearmed_drc`
+  answer in `src/libretro_host.c` flips once the JIT wiring is verified on-unit. Clock/NEON/USB-throughput numbers
+  round out on a follow-up probe run; no decision depends on them.
 
 ## Install
 
