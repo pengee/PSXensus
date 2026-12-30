@@ -163,26 +163,32 @@ static int16_t cb_input_state(unsigned port, unsigned device, unsigned index, un
 
 /* ---- the way in: the core's own entry points, declared by libretro.h ---- */
 
-/* PSXensus diagnostic (2026-12-30, field log: emitted code derails the PC at boot): lightrec
- * emits ARM-state code through lightning, while this app is all Thumb. The psxgate probe proved
- * Thumb code from a RWX page; this proves the one step it did not cover: a Thumb C call
- * (blx) into ARM code from a RWX page that returns via BX lr. -1 page handle, house thunks. */
+/* PSXensus diagnostics (2026-12-30, field: emitted code derails the PC at boot, then the AB run
+ * hit the WatchDog reset before any log copy ran). clang on this target has no __try, so the
+ * tools are: plat_log_flush() — the log reaches the stick BEFORE the risky call, so the verdict
+ * survives even a full IHU reset — and the lightrec slice trace in the plugin.
+ * The selftest proves the one step psxgate did not cover: lightrec emits ARM-state code through
+ * lightning while this app is all Thumb — a Thumb C call (blx) into ARM words on a RWX page
+ * that return via BX lr. */
 void *ihu_x_VirtualAlloc(void *addr, unsigned size, unsigned allocation_type, unsigned protect);
 int ihu_x_FlushInstructionCache(void *hProcess, const void *base, unsigned size);
 static void jit_selftest(void)
 {
   unsigned int *p = ihu_x_VirtualAlloc(0, 4096, 0x00001000 /*COMMIT*/, 0x40 /*RWX*/);
   int (*f)(void);
-  int got;
+  int got = -1;
   if (!p) { plat_log("jit-selftest: no RWX page"); return; }
   p[0] = 0xE3A0002Au;                                       /* ARM: mov r0, #42 */
   p[1] = 0xE12FFF1Eu;                                       /* ARM: bx lr       */
   ihu_x_FlushInstructionCache((void *)-1, p, 4096);
   f = (int (*)(void))(void *)p;                             /* even pointer: blx enters ARM state */
+  plat_log("jit-selftest: calling ARM page now");
+  plat_log_flush();                                         /* must be on the stick if the call resets the unit */
   got = f();
+  plat_log("jit-selftest: ARM returned");
   { char line[160];
-    snprintf(line, sizeof line, "jit-selftest: ARM page %p returned %d (want 42)%s",
-             (void *)p, got, got == 42 ? "" : " <-- INTERWORK PROBLEM");
+    snprintf(line, sizeof line, "jit-selftest: page %p value %d (want 42)%s",
+             (void *)p, got, got == 42 ? "" : " <-- ARM MODE PROBLEM");
     plat_log(line); }
 }
 
@@ -216,7 +222,7 @@ int host_boot(const char *path)
 
 void host_unboot(void) { retro_unload_game(); }
 
-void host_frame(void) { retro_run(); }
+void host_frame(void) { retro_run(); }                    /* its deaths are traced + flushed by the plugin probes */
 
 double host_fps(void)
 {

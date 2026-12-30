@@ -480,11 +480,13 @@ static int lightrec_plugin_init(void)
 
 	/* PSXensus: on, for the 2026-12-30 field debugging (wild PC 0xffcf0008 at boot):
 	 * the calloc'd map pointers and the JIT arena, as the maps reach lightrec. */
-	 fprintf(stderr, "M=0x%lx, P=0x%lx, R=0x%lx, H=0x%lx, codebuf=%p\n",
+	 fprintf(stderr, "M=0x%lx, P=0x%lx, R=0x%lx, H=0x%lx, codebuf=%p+%x\n",
 	 		(uintptr_t) psxRegs.ptrs.psxM,
 	 		(uintptr_t) psxRegs.ptrs.psxP,
 	 		(uintptr_t) psxRegs.ptrs.psxR,
-	 		(uintptr_t) psxRegs.ptrs.psxH, code_buffer);
+	 		(uintptr_t) psxRegs.ptrs.psxH, code_buffer, (unsigned) CODE_BUFFER_SIZE);
+	 extern void plat_log_flush(void);                 /* PSXensus: view.log out to the stick, now */
+	 plat_log_flush();
 
 #if !defined(_WIN32) && !defined(__PS3__)
 	signal(SIGPIPE, exit);
@@ -625,16 +627,23 @@ static void lightrec_plugin_execute_internal(bool block_only)
 							      cycles_lightrec);
 		} else {
 			/* PSXensus field diagnostic 2026-12-30: the first few JIT slices in and out,
-			 * to see whether the emitted code leaves the PC on the BIOS rails. */
+			 * to see whether the emitted code leaves the PC on the BIOS rails. The flush
+			 * before the first slice puts the trace on the stick even if the unit resets. */
 			static int psxensus_trace;
-			if (psxensus_trace < 8)
+			extern void plat_log_flush(void);
+			if (psxensus_trace < 8) {
 				fprintf(stderr, "lr exec[%d] pc %08x cycles %u\n",
 					psxensus_trace, psxRegs.pc, cycles_lightrec);
+				plat_log_flush();
+			}
 			psxRegs.pc = lightrec_execute(lightrec_state,
 						      psxRegs.pc, cycles_lightrec);
-			if (psxensus_trace <= 8)
+			if (psxensus_trace <= 8) {
 				fprintf(stderr, "lr exec[%d] -> pc %08x\n",
-					psxensus_trace++, psxRegs.pc);
+					psxensus_trace, psxRegs.pc);
+				plat_log_flush();
+				psxensus_trace++;
+			}
 		}
 
 		lightrec_transition_to_pcsx(lightrec_state);

@@ -70,6 +70,8 @@ void sound_set_rate(unsigned hz);                           /* the engine thread
 unsigned plat_ms(void);
 void plat_sleep(unsigned ms);
 void plat_log(const char *text);
+void plat_log_flush(void);                               /* push view.log to every stick now: the probes
+                                                            call it before steps that could reset the unit */
 void plat_failed(void) __attribute__((noreturn));    /* the engine cannot go on: the last line of stderr says why */
 extern volatile int plat_has_failed;
 extern char plat_last_error[256];

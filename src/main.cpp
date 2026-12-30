@@ -58,16 +58,29 @@ static void copy_log(const wchar_t *stick)
   CloseHandle(a);
 }
 
+extern "C" void plat_log_flush(void)                     /* the probes' on-demand copy: view.log is written
+                                                            and flushed line by line, only the stick needs this */
+{
+  WIN32_FIND_DATAW fd;
+  HANDLE h = FindFirstFileW(L"\\UH*", &fd);
+  if (h == INVALID_HANDLE_VALUE) return;
+  do copy_log(fd.cFileName); while (FindNextFileW(h, &fd));
+  FindClose(h);
+}
+
 static DWORD log_thread(void *)
 {
-  for (int i = 0; i < 30; i++) {                         /* every ten seconds for five minutes */
+  for (int i = 0; i < 60; i++) {                           /* every two seconds for the first minute, then
+                                                              every ten for four more: the AB field run died
+                                                              to a watchdog reset before the first ten-second
+                                                              copy — the log must not be out-run */
     WIN32_FIND_DATAW fd;
     HANDLE h = FindFirstFileW(L"\\UH*", &fd);
     if (h != INVALID_HANDLE_VALUE) {
       do copy_log(fd.cFileName); while (FindNextFileW(h, &fd));
       FindClose(h);
     }
-    Sleep(10000);
+    Sleep(i < 30 ? 2000 : 10000);
   }
   return 0;
 }
