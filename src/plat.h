@@ -91,6 +91,11 @@ void wave_want(int on);                                    /* hold the unit's en
 int romdb_scan(void);                                /* searches \UH... for .cue, .bin and .pbp; how many it found */
 const wchar_t *romdb_path(int i);                    /* where it is, or 0 */
 const char *romdb_title(int i);                      /* a name for the list, or 0 */
+
+/* the app's folder on an inserted stick: \UH<number>\PSX, where games\, saves\ and the optional scph*.bin
+ * live (a typical user cannot reach the internal drive - everything outside the app rides the stick).
+ * Copies the first one found into out and returns 1, or returns 0 leaving the app's data folder as home. */
+int psx_root(wchar_t *out, int n);
 #ifdef __cplusplus
 }
 #endif

@@ -9,8 +9,9 @@
  * Its options answer from a small table below (not the SNES blanket default): the dynarec ships enabled - the
  * exec-memory questions were measured GREEN on the unit (SensusProbe psxgate, RG, 2026-12-30) - and the memory
  * card rides through the libretro memory API, which is how the battery files of NES and SNES already work.
- * The BIOS answers "auto" for nothing: with no scph*.bin in the data folder the core falls back to its HLE BIOS,
- * so nothing proprietary ships. */
+ * The BIOS answers "auto" for nothing: with no scph*.bin in the PSX folder on the stick the core falls back to
+ * its HLE BIOS, so nothing proprietary ships. Everything a user can reach - games, BIOS, memory cards - lives
+ * under \UH<number>\PSX on a USB stick; the internal drive is out of the picture by design. */
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -71,10 +72,17 @@ static bool cb_environment(unsigned cmd, void *data)
     if (av.timing.sample_rate > 1000.0) sample_rate = (unsigned)(av.timing.sample_rate + 0.5);
     return true;
   case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY:
-  case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:
-    *(const char **)data = "data";                         /* the libc shim puts it in the app's data folder:
-                                                              a scph*.bin dropped there is found and used */
-    return true;
+  case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY: {
+    static char dir[600];
+    wchar_t root[600];
+    if (psx_root(root, (int)(sizeof root / sizeof root[0]))) {
+      int i = 0;                                           /* the path is ASCII: \UH<number>\PSX */
+      while (root[i] && i < (int)sizeof dir - 1) { dir[i] = (char)root[i]; i++; }
+      dir[i] = 0;                                          /* a scph*.bin at the PSX root on the stick is found and used:
+                                                              the internal drive is out of a typical user's reach */
+    } else strcpy(dir, "data");                            /* no stick: the app's own data folder, as before */
+    *(const char **)data = dir;
+    return true; }
   case RETRO_ENVIRONMENT_GET_LANGUAGE:
     *(unsigned *)data = 1;                                 /* retro_language: English */
     return true;

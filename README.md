@@ -42,14 +42,26 @@ lock the car for 4-5 minutes). PSXensus has its own tile and its own saves.
 
 ## Play
 
-Games are CD images. On a USB stick, PSXensus lists, at the top level and one folder deep:
+Everything lives on the USB stick - games, BIOS, memory cards - in one folder named **`PSX`** at its root:
+
+```
+USB:\PSX\
+├── games\          your CD images (one folder inside is fine)
+├── saves\          memory cards, created and kept here automatically
+└── scph5501.bin    optional BIOS (scph5500 Japan / 5501 USA / 5502 Europe)
+```
+
+Games are CD images; PSXensus lists, from `PSX\games` (and, for loose files, still at the stick top level
+and one folder deep):
 
 - a **`.cue` + `.bin`** pair (the pair; the bare `.bin` beside a `.cue` is hidden so CD audio tracks resolve) -
   Redbook **CD audio plays straight off the stick**;
 - a **`.pbp`** (one file, compressed; the core reads it through the bundled miniz);
 - a bare **`.bin`** (Mode-1 dumps and homebrew with no separate cue).
 
-Tap a game; it goes full screen after a second, picture 4:3 at the top, the pad below.
+The memory cards are `.sav` files in `PSX\saves`, one per game - unplug the stick and your progress travels
+with it (save states, the quick snapshots, stay inside the app). Tap a game; it goes full screen after a
+second, picture 4:3 at the top, the pad below.
 
 | | |
 |---|---|
@@ -62,7 +74,7 @@ Tap a game; it goes full screen after a second, picture 4:3 at the top, the pad 
 | MENU | back to the list |
 
 **BIOS:** none ships - the core's **HLE** boots most games. For the best compatibility you can drop one of your own
-`scph*.bin` files into PSXensus's data folder (`\HDD3\Qt\0x000000D7\data\`) and it will be used instead.
+`scph*.bin` files into the `PSX` folder on the stick (next to `games\`) and it will be used instead.
 
 **Phone controller (later):** the two-axis input is wired so the [PadLink](https://github.com/pengee/Sensus-PadLink)
 phone pad can drive the real analog stick; v1 uses the on-screen stick.

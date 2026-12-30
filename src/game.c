@@ -107,26 +107,39 @@ static void set_title(const char *path)
   game_rom_name[n] = 0;
 }
 
-/* ---- battery saves and save states, all under the app's data folder ---- */
+/* ---- battery saves: on the stick, in PSX\saves beside the games - a typical user cannot reach the internal
+ * drive, and unplugging takes the memory cards along, which is also how they travel between cars.
+ * Save states stay in the app's data folder: those are this unit's own convenience snapshots. ---- */
+static void saves_dir(char *out, size_t n)
+{
+  wchar_t root[600];
+  size_t i = 0;
+  if (psx_root(root, (int)(sizeof root / sizeof root[0]))) {
+    while (root[i] && i + 8 < n) { out[i] = (char)root[i]; i++; }   /* ASCII: \UH<number>\PSX */
+    strcpy(out + i, "\\saves");
+  } else strcpy(out, "saves");                             /* no stick folder: the app's own data folder */
+}
 static void battery_save(void)
 {
   size_t n;
-  char path[340];
+  char dir[300], path[640];
   void *ram = host_sram(&n);
   FILE *f;
   if (!ram || !n || !game_rom_name[0]) return;
-  snprintf(path, sizeof path, "saves/%s.sav", game_rom_name);
+  saves_dir(dir, sizeof dir);
+  snprintf(path, sizeof path, "%s\\%s.sav", dir, game_rom_name);
   f = fopen(path, "wb");
   if (f) { fwrite(ram, 1, n, f); fclose(f); }
 }
 static void battery_load(void)
 {
   size_t n;
-  char path[340];
+  char dir[300], path[640];
   void *ram = host_sram(&n);
   FILE *f;
   if (!ram || !n || !game_rom_name[0]) return;
-  snprintf(path, sizeof path, "saves/%s.sav", game_rom_name);
+  saves_dir(dir, sizeof dir);
+  snprintf(path, sizeof path, "%s\\%s.sav", dir, game_rom_name);
   f = fopen(path, "rb");
   if (!f) return;
   fread(ram, 1, n, f);                                      /* a short file leaves the rest as the core made it */
@@ -186,7 +199,8 @@ static void stop_game(void)
 }
 static void start_game(void)
 {
-  mkdir("saves", 0);                                        /* already there is no harm */
+  { char dir[300]; saves_dir(dir, sizeof dir); mkdir(dir, 0); }   /* on the stick when there is one;
+                                                                      already there is no harm */
   mkdir("states", 0);
   if (!host_boot(boot_path)) {
     plat_log("the core cannot play this file");

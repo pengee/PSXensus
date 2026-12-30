@@ -1,5 +1,7 @@
-/* romdb.c - the games on the USB sticks. The unit shows every inserted stick as the folder \UH<number>; the list is
- * what one finds there, at the top and one folder deep. shell.cpp asks for it again on every open of the picker.
+/* romdb.c - the games on the USB sticks. The unit shows every inserted stick as the folder \UH<number>; the list
+ * is what one finds in \UH<number>\PSX\games (the app's own home, one folder deep inside it) and, for anyone who
+ * just drops files loose, at the stick top and one folder deep. The PSX folder itself is never descended into -
+ * its BIOS .bin files are not games. shell.cpp asks for the list again on every open of the picker.
  *
  * A .bin beside a .cue is left out: the cue says where the tracks are, and a bare .bin is then read with guessed
  * offsets, which breaks the CD audio of most games. A .bin without its cue still makes the list - Mode 1 dumps
@@ -66,6 +68,45 @@ static int has_cue(const wchar_t *bin_path)                /* the same place, th
   return GetFileAttributesW(cue) != INVALID_FILE_ATTRIBUTES;
 }
 
+static int wicmp(const wchar_t *a, const wchar_t *b)
+{
+  for (;; a++, b++) {
+    wchar_t x = *a >= L'A' && *a <= L'Z' ? *a + 32 : *a, y = *b >= L'A' && *b <= L'Z' ? *b + 32 : *b;
+    if (x != y) return x - y;
+    if (!x) return 0;
+  }
+}
+
+static int is_psx_folder(const wchar_t *name)             /* our own root: its BIOS .bin is not a game */
+{
+  return wicmp(name, L"PSX") == 0;
+}
+
+int psx_root(wchar_t *out, int n)
+{
+  WIN32_FIND_DATAW fd;
+  HANDLE h;
+  int found = 0;
+  h = FindFirstFileW(L"\\UH*", &fd);
+  if (h == INVALID_HANDLE_VALUE) return 0;
+  do {
+    wchar_t probe[600];
+    if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) continue;
+    wsprintfW(probe, L"\\%s\\PSX", fd.cFileName);         /* FAT lookups ignore case: psx, Psx, PSX all hit */
+    if (GetFileAttributesW(probe) != INVALID_FILE_ATTRIBUTES) {
+      if (out && n > 0) {
+        int i = 0;
+        while (probe[i] && i < n - 1) { out[i] = probe[i]; i++; }
+        out[i] = 0;
+      }
+      found = 1;
+      break;
+    }
+  } while (FindNextFileW(h, &fd));
+  FindClose(h);
+  return found;
+}
+
 static void scan_folder(const wchar_t *folder, int depth)
 {
   wchar_t pattern[604];
@@ -81,7 +122,7 @@ static void scan_folder(const wchar_t *folder, int depth)
         wsprintfW(full, L"%s\\%s", folder, fd.cFileName);
         add(full);
       }
-    } else if (depth < 1 && fd.cFileName[0] != L'.') {
+    } else if (depth < 1 && fd.cFileName[0] != L'.' && !(depth == 0 && is_psx_folder(fd.cFileName))) {
       wchar_t sub[600];
       wsprintfW(sub, L"%s\\%s", folder, fd.cFileName);
       scan_folder(sub, depth + 1);
@@ -103,6 +144,11 @@ int romdb_scan(void)
       wchar_t root[600];
       wsprintfW(root, L"\\%s", fd.cFileName);
       scan_folder(root, 0);
+      {                                                    /* the app's own root: games live in PSX\games */
+        wchar_t games[600];
+        wsprintfW(games, L"%s\\PSX\\games", root);
+        scan_folder(games, 0);
+      }
     }
   while (count < ROM_LIMIT && FindNextFileW(h, &fd));
   FindClose(h);
